@@ -1,0 +1,36 @@
+# Python Virtual Environment
+venv/
+env/
+.venv/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# IDE Settings
+.vscode/
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment Variables
+.env
+.env.*
+
+# Logs and Temporary Files
+*.log
+*.tmp
+
+# Python Build Files
+build/
+dist/
+*.egg-info/
+
+# Keep Git LFS Configuration
+!.gitattributes
