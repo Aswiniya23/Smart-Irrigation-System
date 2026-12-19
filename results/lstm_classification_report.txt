@@ -1,0 +1,8 @@
+              precision    recall  f1-score   support
+
+     No Rain       0.95      0.74      0.83      1973
+        Rain       0.24      0.65      0.35       243
+
+    accuracy                           0.73      2216
+   macro avg       0.59      0.70      0.59      2216
+weighted avg       0.87      0.73      0.78      2216
