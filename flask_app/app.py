@@ -1,8 +1,17 @@
-
 import os
+
+# ----------------------------------
+# LIMIT THREAD USAGE
+# ----------------------------------
+
+os.environ["OMP_NUM_THREADS"] = "1"
+os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
+os.environ["TF_NUM_INTEROP_THREADS"] = "1"
+
 import joblib
 import numpy as np
 import pandas as pd
+import tensorflow as tf
 
 from flask import (
     Flask,
@@ -16,6 +25,15 @@ from tensorflow.keras.models import load_model
 
 
 app = Flask(__name__)
+
+
+# ----------------------------------
+# TENSORFLOW CONFIGURATION
+# ----------------------------------
+
+tf.config.threading.set_intra_op_parallelism_threads(1)
+tf.config.threading.set_inter_op_parallelism_threads(1)
+
 
 # ----------------------------------
 # PROJECT PATHS
@@ -31,7 +49,7 @@ RESULTS_DIR = os.path.join(BASE_DIR, "results")
 
 
 # ----------------------------------
-# LOAD RANDOM FOREST MODEL
+# RANDOM FOREST MODEL - LAZY LOADING
 # ----------------------------------
 
 RF_MODEL_PATH = os.path.join(
@@ -39,7 +57,17 @@ RF_MODEL_PATH = os.path.join(
     "best_random_forest.pkl"
 )
 
-rf_model = joblib.load(RF_MODEL_PATH)
+rf_model = None
+
+
+def get_rf_model():
+
+    global rf_model
+
+    if rf_model is None:
+        rf_model = joblib.load(RF_MODEL_PATH)
+
+    return rf_model
 
 
 # ----------------------------------
@@ -51,7 +79,10 @@ LSTM_MODEL_PATH = os.path.join(
     "lstm_rainfall_model.keras"
 )
 
-lstm_model = load_model(LSTM_MODEL_PATH)
+lstm_model = load_model(
+    LSTM_MODEL_PATH,
+    compile=False
+)
 
 
 # ----------------------------------
@@ -85,6 +116,36 @@ if X_sequences.shape[1:] != (7, 4):
     raise ValueError(
         "Invalid LSTM sequence shape."
     )
+
+
+# ----------------------------------
+# PRECOMPUTE LATEST SEQUENCE PER LOCATION
+# ----------------------------------
+
+location_sequence_indices = {}
+
+for location_id in sequence_metadata["Location"].unique():
+
+    matching_indices = np.where(
+        sequence_metadata["Location"].to_numpy()
+        == location_id
+    )[0]
+
+    location_dates = pd.to_datetime(
+        sequence_metadata.iloc[
+            matching_indices
+        ]["End_Date"]
+    )
+
+    latest_position = location_dates.argmax()
+
+    latest_index = matching_indices[
+        latest_position
+    ]
+
+    location_sequence_indices[
+        int(location_id)
+    ] = int(latest_index)
 
 
 # ----------------------------------
@@ -212,7 +273,9 @@ def predict():
                 "Rain Today must be No or Yes."
             )
 
-        prediction = rf_model.predict(input_data)[0]
+        prediction = get_rf_model().predict(
+            input_data
+        )[0]
 
         result = (
             "Rain Tomorrow"
@@ -238,6 +301,10 @@ def predict():
 
     except Exception as error:
 
+        app.logger.exception(
+            "Random Forest prediction failed"
+        )
+
         return render_template(
             "index.html",
             locations=locations,
@@ -257,25 +324,14 @@ def lstm_predict():
 
         data = request.get_json(silent=True)
 
-        if not data:
+        if not isinstance(data, dict):
+
             return jsonify({
                 "success": False,
-                "error": "Invalid request data."
+                "error": "Invalid or missing JSON request data."
             }), 400
 
         location_name = data.get("location")
-
-        temperature = float(data.get("temperature"))
-        humidity = float(data.get("humidity"))
-        pressure = float(data.get("pressure"))
-        wind_speed = float(data.get("wind_speed"))
-
-        soil_moisture = float(data.get("soil_moisture"))
-        dry_threshold = float(data.get("dry_threshold"))
-
-        rain_sensor = str(
-            data.get("rain_sensor", "DRY")
-        ).upper()
 
         if location_name not in locations:
 
@@ -285,6 +341,51 @@ def lstm_predict():
             }), 400
 
         location_id = locations.index(location_name)
+
+        required_fields = [
+            "temperature",
+            "humidity",
+            "pressure",
+            "wind_speed",
+            "soil_moisture",
+            "dry_threshold"
+        ]
+
+        for field in required_fields:
+
+            if field not in data or data[field] is None:
+                raise ValueError(
+                    f"Missing input: {field}"
+                )
+
+        temperature = float(data["temperature"])
+        humidity = float(data["humidity"])
+        pressure = float(data["pressure"])
+        wind_speed = float(data["wind_speed"])
+
+        soil_moisture = float(data["soil_moisture"])
+        dry_threshold = float(data["dry_threshold"])
+
+        rain_sensor = str(
+            data.get("rain_sensor", "DRY")
+        ).upper()
+
+        numeric_values = [
+            temperature,
+            humidity,
+            pressure,
+            wind_speed,
+            soil_moisture,
+            dry_threshold
+        ]
+
+        if not all(
+            np.isfinite(value)
+            for value in numeric_values
+        ):
+            raise ValueError(
+                "Input values must be valid numbers."
+            )
 
         if not 0 <= humidity <= 100:
             raise ValueError(
@@ -321,34 +422,18 @@ def lstm_predict():
                 "Rain sensor must be DRY or WET."
             )
 
-        # SELECT HISTORICAL SEQUENCE
+        # SELECT PRECOMPUTED HISTORICAL SEQUENCE
 
-        location_mask = (
-            sequence_metadata["Location"] == location_id
-        )
-
-        matching_indices = np.where(
-            location_mask.to_numpy()
-        )[0]
-
-        if len(matching_indices) == 0:
+        if location_id not in location_sequence_indices:
 
             return jsonify({
                 "success": False,
-                "error": "No historical sequence found."
+                "error": "No historical sequence found for this location."
             }), 404
 
-        location_metadata = sequence_metadata.iloc[
-            matching_indices
+        sequence_index = location_sequence_indices[
+            location_id
         ]
-
-        latest_position = (
-            pd.to_datetime(
-                location_metadata["End_Date"]
-            ).idxmax()
-        )
-
-        sequence_index = latest_position
 
         input_sequence = X_sequences[
             sequence_index
@@ -368,15 +453,19 @@ def lstm_predict():
             axis=0
         ).astype(np.float32)
 
-        # ACTUAL LSTM PREDICTION
+        # DIRECT LSTM INFERENCE
 
-        probability = lstm_model.predict(
+        prediction_output = lstm_model(
             model_input,
-            verbose=0
-        )[0][0]
+            training=False
+        )
+
+        probability = float(
+            prediction_output.numpy()[0][0]
+        )
 
         rain_probability = round(
-            float(probability) * 100,
+            probability * 100,
             2
         )
 
@@ -478,9 +567,13 @@ def lstm_predict():
 
     except Exception as error:
 
+        app.logger.exception(
+            "LSTM prediction failed"
+        )
+
         return jsonify({
             "success": False,
-            "error": str(error)
+            "error": "Prediction failed. Check the Flask server logs."
         }), 500
 
 
@@ -546,7 +639,14 @@ def results():
 
     except Exception as error:
 
-        return f"Unable to load evaluation results: {error}", 500
+        app.logger.exception(
+            "Results dashboard loading failed"
+        )
+
+        return (
+            f"Unable to load evaluation results: {error}",
+            500
+        )
 
 
 # ----------------------------------
@@ -564,6 +664,7 @@ def result_images(filename):
     ]
 
     if filename not in allowed_files:
+
         return "File not found", 404
 
     return send_from_directory(
@@ -578,4 +679,9 @@ def result_images(filename):
 
 if __name__ == "__main__":
 
-    app.run(debug=True)
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=False,
+        use_reloader=False
+    )
