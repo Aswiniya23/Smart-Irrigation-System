@@ -2,616 +2,1158 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Model Evaluation Results | Smart Irrigation System</title>
+<title>Model Evaluation Results | Smart Irrigation System</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+<!-- Chart.js Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@2.0.1/dist/chartjs-chart-matrix.min.js"></script>
 
-        body {
-            font-family: Arial, sans-serif;
-            min-height: 100vh;
-            padding: 40px 20px;
-            background: linear-gradient(135deg, #101b2d, #263b50);
-            color: white;
-        }
+<style>
 
-        .container {
-            max-width: 1150px;
-            margin: auto;
-        }
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
 
-        .header {
-            text-align: center;
-            margin-bottom: 35px;
-        }
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #101b2d, #263b50);
+    color: white;
+    min-height: 100vh;
+    padding: 35px 18px;
+}
 
-        .header h1 {
-            font-size: 34px;
-            margin-bottom: 12px;
-        }
+.container {
+    max-width: 1150px;
+    margin: auto;
+}
 
-        .header p {
-            color: #cbd5e1;
-            line-height: 1.7;
-        }
+.header {
+    text-align: center;
+    margin-bottom: 30px;
+}
 
-        .back-btn {
-            display: inline-block;
-            margin-bottom: 25px;
-            padding: 11px 20px;
-            color: white;
-            background: #334155;
-            border-radius: 8px;
-            text-decoration: none;
-        }
+.header h1 {
+    font-size: 32px;
+    margin-bottom: 12px;
+}
 
-        .back-btn:hover {
-            background: #475569;
-        }
+.header p {
+    color: #cbd5e1;
+    line-height: 1.7;
+}
 
-        .section {
-            margin-bottom: 30px;
-            padding: 25px;
-            background: rgba(255,255,255,0.08);
-            border: 1px solid rgba(255,255,255,0.15);
-            border-radius: 16px;
-        }
+.back-btn {
+    display: inline-block;
+    margin-bottom: 25px;
+    padding: 11px 20px;
+    color: white;
+    background: #334155;
+    border-radius: 8px;
+    text-decoration: none;
+}
 
-        h2 {
-            margin-bottom: 20px;
-            color: #facc15;
-            font-size: 21px;
-        }
+.section {
+    margin-bottom: 25px;
+    padding: 25px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px;
+}
 
-        h3 {
-            margin-bottom: 15px;
-            font-size: 17px;
-        }
+h2 {
+    color: #facc15;
+    margin-bottom: 20px;
+    font-size: 21px;
+}
 
-        .table-wrapper {
-            overflow-x: auto;
-        }
+h3 {
+    text-align: center;
+    margin-bottom: 18px;
+    font-size: 16px;
+}
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 550px;
-        }
+.table-wrapper {
+    overflow-x: auto;
+}
 
-        th, td {
-            padding: 15px;
-            text-align: center;
-            border-bottom: 1px solid rgba(255,255,255,0.15);
-        }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 550px;
+}
 
-        th {
-            color: #facc15;
-            background: rgba(255,255,255,0.08);
-        }
+th, td {
+    padding: 14px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+}
 
-        td {
-            color: #e2e8f0;
-        }
+th {
+    color: #facc15;
+}
 
-        .metric-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 15px;
-        }
+td {
+    color: #e2e8f0;
+}
 
-        .metric-card {
-            padding: 22px 12px;
-            text-align: center;
-            background: rgba(255,255,255,0.07);
-            border: 1px solid rgba(255,255,255,0.12);
-            border-radius: 12px;
-        }
+.metric-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 15px;
+}
 
-        .metric-card h3 {
-            color: #cbd5e1;
-            font-size: 13px;
-            margin-bottom: 12px;
-        }
+.metric-card {
+    background: rgba(255,255,255,0.07);
+    padding: 22px 10px;
+    text-align: center;
+    border-radius: 12px;
+}
 
-        .metric-card p {
-            color: #facc15;
-            font-size: 25px;
-            font-weight: bold;
-        }
+.metric-card h3 {
+    font-size: 13px;
+    color: #cbd5e1;
+}
 
-        .matrix-grid,
-        .graph-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
-        }
+.metric-card p {
+    color: #facc15;
+    font-size: 25px;
+    font-weight: bold;
+}
 
-        .matrix-box,
-        .graph-box {
-            padding: 20px;
-            background: rgba(255,255,255,0.06);
-            border-radius: 12px;
-            overflow: hidden;
-        }
+.graph-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
 
-        .matrix-box h3,
-        .graph-box h3 {
-            text-align: center;
-            margin-bottom: 18px;
-        }
+.graph-box {
+    background: rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 20px;
+    min-width: 0;
+}
 
-        .matrix-table {
-            min-width: 0;
-        }
+.chart-container {
+    position: relative;
+    width: 100%;
+    height: 300px;
+}
 
-        .matrix-table th,
-        .matrix-table td {
-            padding: 15px 8px;
-            font-size: 13px;
-        }
+.matrix-table {
+    min-width: 0;
+}
 
-        .matrix-image,
-        .graph-image {
-            width: 100%;
-            max-width: 480px;
-            display: block;
-            margin: auto;
-            border-radius: 8px;
-            background: white;
-        }
+.matrix-table th,
+.matrix-table td {
+    padding: 15px 8px;
+    font-size: 13px;
+}
 
-        .note {
-            color: #cbd5e1;
-            line-height: 1.8;
-            font-size: 14px;
-        }
+.note {
+    color: #cbd5e1;
+    font-size: 14px;
+    line-height: 1.8;
+}
 
-        .note strong {
-            color: white;
-        }
+.info-box {
+    margin-top: 18px;
+    padding: 16px;
+    background: rgba(250,204,21,0.08);
+    border-left: 4px solid #facc15;
+    border-radius: 8px;
+    color: #cbd5e1;
+    line-height: 1.7;
+    font-size: 13px;
+}
 
-        .footer {
-            text-align: center;
-            color: #94a3b8;
-            margin-top: 35px;
-            font-size: 13px;
-        }
+.status {
+    text-align: center;
+    margin-top: 12px;
+    color: #86efac;
+    font-size: 13px;
+}
 
-        .sub-heading {
-            margin: 25px 0 15px;
-            color: #e2e8f0;
-        }
+.refresh-btn {
+    display: block;
+    margin: 0 auto 20px;
+    padding: 11px 22px;
+    background: #facc15;
+    color: #101b2d;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-        .info-box {
-            margin-top: 20px;
-            padding: 16px;
-            background: rgba(250,204,21,0.08);
-            border-left: 4px solid #facc15;
-            border-radius: 8px;
-            color: #cbd5e1;
-            line-height: 1.7;
-            font-size: 13px;
-        }
+.refresh-btn:hover {
+    background: #fde047;
+}
 
-        @media(max-width: 900px) {
-            .metric-grid {
-                grid-template-columns: repeat(3, 1fr);
-            }
-        }
+.footer {
+    text-align: center;
+    color: #94a3b8;
+    margin-top: 30px;
+    font-size: 13px;
+}
 
-        @media(max-width: 650px) {
+@media(max-width: 850px) {
+    .metric-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
 
-            body {
-                padding: 20px 12px;
-            }
+@media(max-width: 650px) {
 
-            .header h1 {
-                font-size: 25px;
-            }
+    body {
+        padding: 20px 12px;
+    }
 
-            .section {
-                padding: 17px;
-            }
+    .header h1 {
+        font-size: 25px;
+    }
 
-            .matrix-grid,
-            .graph-grid {
-                grid-template-columns: 1fr;
-            }
+    .section {
+        padding: 17px;
+    }
 
-            .metric-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
-    </style>
+    .graph-grid {
+        grid-template-columns: 1fr;
+    }
 
+    .metric-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+}
+
+</style>
 </head>
 
 <body>
 
 <div class="container">
 
-    <a href="/" class="back-btn">← Back to Home</a>
+<a href="/" class="back-btn">← Back to Home</a>
 
-    <div class="header">
+<!-- HEADER -->
 
-        <h1>Model Evaluation Results</h1>
+<div class="header">
 
-        <p>
-            Performance evaluation of Random Forest,
-            LSTM and Artificial Neural Network models.
-        </p>
+<h1>Model Evaluation Results</h1>
 
-    </div>
+<p>
+Performance evaluation of Random Forest,
+LSTM and Artificial Neural Network models.
+</p>
 
-
-    <!-- MODEL PERFORMANCE COMPARISON -->
-
-    <div class="section">
-
-        <h2>Model Performance Comparison</h2>
-
-        <div class="table-wrapper">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Model</th>
-                        <th>Accuracy</th>
-                        <th>Precision</th>
-                        <th>Recall</th>
-                        <th>F1 Score</th>
-                        <th>ROC AUC</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    {% for row in comparison %}
-
-                    <tr>
-
-                        <td>{{ row.Model }}</td>
-
-                        <td>
-                            {{ "%.2f"|format(row.Accuracy * 100) }}%
-                        </td>
-
-                        <td>
-                            {{ "%.2f"|format(row.Precision * 100) }}%
-                        </td>
-
-                        <td>
-                            {{ "%.2f"|format(row.Recall * 100) }}%
-                        </td>
-
-                        <td>
-                            {{ "%.2f"|format(row["F1 Score"] * 100) }}%
-                        </td>
-
-                        <td>
-                            {{ "%.2f"|format(row["ROC AUC"] * 100) }}%
-                        </td>
-
-                    </tr>
-
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="info-box">
-            Random Forest and LSTM comparison uses the fair
-            comparison evaluation results. ANN models use
-            their separately generated evaluation results.
-            These results are not all based on one common
-            test dataset.
-        </div>
-
-    </div>
-
-
-    <!-- LSTM ACTUAL METRICS -->
-
-    <div class="section">
-
-        <h2>LSTM Model Evaluation Metrics</h2>
-
-        <p class="note">
-            The following metrics are loaded from the
-            LSTM evaluation results CSV file.
-        </p>
-
-        <br>
-
-        <div class="metric-grid">
-
-            <div class="metric-card">
-                <h3>Accuracy</h3>
-                <p>
-                    {{ "%.2f"|format(lstm_metrics["Accuracy"] * 100) }}%
-                </p>
-            </div>
-
-            <div class="metric-card">
-                <h3>Precision</h3>
-                <p>
-                    {{ "%.2f"|format(lstm_metrics["Precision"] * 100) }}%
-                </p>
-            </div>
-
-            <div class="metric-card">
-                <h3>Recall</h3>
-                <p>
-                    {{ "%.2f"|format(lstm_metrics["Recall"] * 100) }}%
-                </p>
-            </div>
-
-            <div class="metric-card">
-                <h3>F1 Score</h3>
-                <p>
-                    {{ "%.2f"|format(lstm_metrics["F1 Score"] * 100) }}%
-                </p>
-            </div>
-
-            <div class="metric-card">
-                <h3>ROC AUC</h3>
-                <p>
-                    {{ "%.2f"|format(lstm_metrics["ROC AUC"] * 100) }}%
-                </p>
-            </div>
-
-        </div>
-
-        <div class="info-box">
-
-            <strong>Important:</strong>
-
-            Rain-class precision is 23.84%, while rain-class
-            recall is 65.43%. This means the model identifies
-            a portion of actual rainy cases, but some
-            predicted rainy cases are incorrect.
-
-            Accuracy alone should not be used to judge
-            rainfall prediction performance.
-
-        </div>
-
-    </div>
-
-
-    <!-- CONFUSION MATRICES -->
-
-    <div class="section">
-
-        <h2>Confusion Matrix</h2>
-
-        <div class="matrix-grid">
-
-            <!-- RANDOM FOREST -->
-
-            <div class="matrix-box">
-
-                <h3>Random Forest</h3>
-
-                <table class="matrix-table">
-
-                    <tr>
-                        <th></th>
-                        <th>Predicted No Rain</th>
-                        <th>Predicted Rain</th>
-                    </tr>
-
-                    <tr>
-                        <th>Actual No Rain</th>
-                        <td>{{ rf_cm[0][0] }}</td>
-                        <td>{{ rf_cm[0][1] }}</td>
-                    </tr>
-
-                    <tr>
-                        <th>Actual Rain</th>
-                        <td>{{ rf_cm[1][0] }}</td>
-                        <td>{{ rf_cm[1][1] }}</td>
-                    </tr>
-
-                </table>
-
-            </div>
-
-
-            <!-- LSTM -->
-
-            <div class="matrix-box">
-
-                <h3>LSTM</h3>
-
-                <table class="matrix-table">
-
-                    <tr>
-                        <th></th>
-                        <th>Predicted No Rain</th>
-                        <th>Predicted Rain</th>
-                    </tr>
-
-                    <tr>
-                        <th>Actual No Rain</th>
-                        <td>{{ lstm_cm[0][0] }}</td>
-                        <td>{{ lstm_cm[0][1] }}</td>
-                    </tr>
-
-                    <tr>
-                        <th>Actual Rain</th>
-                        <td>{{ lstm_cm[1][0] }}</td>
-                        <td>{{ lstm_cm[1][1] }}</td>
-                    </tr>
-
-                </table>
-
-            </div>
-
-
-            <!-- ANN ALL FEATURES -->
-
-            <div class="matrix-box">
-
-                <h3>ANN - All Features</h3>
-
-                <img
-                    src="{{ url_for('result_images', filename='all_features_ANN_confusion_matrix.png') }}"
-                    alt="ANN All Features Confusion Matrix"
-                    class="matrix-image"
-                >
-
-            </div>
-
-
-            <!-- ANN SELECTED FEATURES -->
-
-            <div class="matrix-box">
-
-                <h3>ANN - Selected Features</h3>
-
-                <img
-                    src="{{ url_for('result_images', filename='selected_features_ANN_confusion_matrix.png') }}"
-                    alt="ANN Selected Features Confusion Matrix"
-                    class="matrix-image"
-                >
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- LSTM GRAPH RESULTS -->
-
-    <div class="section">
-
-        <h2>LSTM Training and Evaluation Graphs</h2>
-
-        <div class="graph-grid">
-
-            <!-- LOSS CURVE -->
-
-            <div class="graph-box">
-
-                <h3>Training and Validation Loss</h3>
-
-                <img
-                    src="{{ url_for('result_images', filename='lstm_loss_curve.png') }}"
-                    alt="LSTM Training and Validation Loss Curve"
-                    class="graph-image"
-                >
-
-            </div>
-
-
-            <!-- ROC CURVE -->
-
-            <div class="graph-box">
-
-                <h3>ROC Curve</h3>
-
-                <img
-                    src="{{ url_for('result_images', filename='lstm_roc_curve.png') }}"
-                    alt="LSTM ROC Curve"
-                    class="graph-image"
-                >
-
-            </div>
-
-
-            <!-- PRECISION RECALL CURVE -->
-
-            <div class="graph-box">
-
-                <h3>Precision-Recall Curve</h3>
-
-                <img
-                    src="{{ url_for('result_images', filename='lstm_precision_recall_curve.png') }}"
-                    alt="LSTM Precision Recall Curve"
-                    class="graph-image"
-                >
-
-            </div>
-
-
-            <!-- LSTM CONFUSION MATRIX IMAGE -->
-
-            <div class="graph-box">
-
-                <h3>LSTM Confusion Matrix Visualization</h3>
-
-                <img
-                    src="{{ url_for('result_images', filename='lstm_confusion_matrix.png') }}"
-                    alt="LSTM Confusion Matrix Visualization"
-                    class="graph-image"
-                >
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- EVALUATION SUMMARY -->
-
-    <div class="section">
-
-        <h2>Evaluation Summary</h2>
-
-        <p class="note">
-
-            The LSTM model achieved 73.29% accuracy,
-            23.84% precision, 65.43% recall and
-            34.95% F1 score for the evaluated rainfall
-            prediction task.
-
-            <br><br>
-
-            The model achieved 76.83% ROC-AUC.
-            The confusion matrix, ROC curve and
-            Precision-Recall curve provide additional
-            information about its prediction performance.
-
-            <br><br>
-
-            The relatively low rain-class precision indicates
-            that further improvement is needed to reduce
-            false rainfall predictions.
-
-            <br><br>
-
-            The displayed training loss curve represents
-            the saved training history. Evaluation metrics
-            are taken from the saved LSTM evaluation CSV.
-
-        </p>
-
-    </div>
-
-
-    <!-- FOOTER -->
-
-    <div class="footer">
-
-        Smart Irrigation System | Model Evaluation Results
-
-    </div>
+<p class="status" id="updateStatus">
+Loading latest model results...
+</p>
 
 </div>
+
+
+<!-- MODEL COMPARISON -->
+
+<div class="section">
+
+<h2>Model Performance Comparison</h2>
+
+<div class="table-wrapper">
+
+<table>
+
+<thead>
+<tr>
+<th>Model</th>
+<th>Accuracy</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>F1 Score</th>
+<th>ROC AUC</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for row in comparison %}
+
+<tr>
+<td>{{ row.Model }}</td>
+<td>{{ "%.2f"|format(row.Accuracy * 100) }}%</td>
+<td>{{ "%.2f"|format(row.Precision * 100) }}%</td>
+<td>{{ "%.2f"|format(row.Recall * 100) }}%</td>
+<td>{{ "%.2f"|format(row["F1 Score"] * 100) }}%</td>
+<td>{{ "%.2f"|format(row["ROC AUC"] * 100) }}%</td>
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+
+<!-- BASE PAPER COMPARISON -->
+
+<div class="section">
+
+<h2>Model Results Comparison</h2>
+
+<div class="table-wrapper">
+
+<table>
+
+<thead>
+<tr>
+<th>Metric</th>
+<th>Our LSTM</th>
+<th>Base Paper (ANN)</th>
+</tr>
+</thead>
+
+<tbody>
+
+<tr>
+<td>Accuracy</td>
+<td>{{ "%.2f"|format(lstm_metrics["Accuracy"] * 100) }}%</td>
+<td>91%</td>
+</tr>
+
+<tr>
+<td>Precision</td>
+<td>{{ "%.2f"|format(lstm_metrics["Precision"] * 100) }}%</td>
+<td>90%</td>
+</tr>
+
+<tr>
+<td>Recall</td>
+<td>{{ "%.2f"|format(lstm_metrics["Recall"] * 100) }}%</td>
+<td>89%</td>
+</tr>
+
+<tr>
+<td>F1 Score</td>
+<td>{{ "%.2f"|format(lstm_metrics["F1 Score"] * 100) }}%</td>
+<td>89%</td>
+</tr>
+
+</tbody>
+
+</table>
+
+</div>
+
+<div class="info-box">
+
+Base paper values represent the ANN model after feature selection.
+Our results represent the LSTM model.
+
+These results use different model configurations and evaluation
+settings. Therefore, they should not be considered a direct
+like-for-like comparison.
+
+</div>
+
+</div>
+
+
+<!-- LSTM METRICS -->
+
+<div class="section">
+
+<h2>LSTM Model Evaluation Metrics</h2>
+
+<p class="note">
+Latest evaluation metrics generated from actual test predictions.
+</p>
+
+<br>
+
+<div class="metric-grid">
+
+<div class="metric-card">
+<h3>Accuracy</h3>
+<p id="accuracyValue">--</p>
+</div>
+
+<div class="metric-card">
+<h3>Precision</h3>
+<p id="precisionValue">--</p>
+</div>
+
+<div class="metric-card">
+<h3>Recall</h3>
+<p id="recallValue">--</p>
+</div>
+
+<div class="metric-card">
+<h3>F1 Score</h3>
+<p id="f1Value">--</p>
+</div>
+
+<div class="metric-card">
+<h3>ROC AUC</h3>
+<p id="aucValue">--</p>
+</div>
+
+</div>
+
+</div>
+
+
+<!-- INTERACTIVE CHARTS -->
+
+<div class="section">
+
+<h2>LSTM Training and Evaluation Graphs</h2>
+
+<p class="note">
+Interactive graphs generated using actual model training history
+and evaluation predictions.
+</p>
+
+<br>
+
+<button class="refresh-btn" onclick="loadChartData()">
+Refresh Latest Model Results
+</button>
+
+<div class="graph-grid">
+
+<!-- LOSS -->
+
+<div class="graph-box">
+
+<h3>Training and Validation Loss</h3>
+
+<div class="chart-container">
+<canvas id="lossChart"></canvas>
+</div>
+
+</div>
+
+
+<!-- ACCURACY -->
+
+<div class="graph-box">
+
+<h3>Training and Validation Accuracy</h3>
+
+<div class="chart-container">
+<canvas id="accuracyChart"></canvas>
+</div>
+
+</div>
+
+
+<!-- ROC -->
+
+<div class="graph-box">
+
+<h3>ROC Curve</h3>
+
+<div class="chart-container">
+<canvas id="rocChart"></canvas>
+</div>
+
+</div>
+
+
+<!-- PRECISION RECALL -->
+
+<div class="graph-box">
+
+<h3>Precision-Recall Curve</h3>
+
+<div class="chart-container">
+<canvas id="prChart"></canvas>
+</div>
+
+</div>
+
+
+<!-- CONFUSION MATRIX -->
+
+<div class="graph-box">
+
+<h3>Confusion Matrix</h3>
+
+<div class="chart-container">
+<canvas id="confusionChart"></canvas>
+</div>
+
+</div>
+
+
+<!-- PERFORMANCE -->
+
+<div class="graph-box">
+
+<h3>Model Performance Metrics</h3>
+
+<div class="chart-container">
+<canvas id="metricsChart"></canvas>
+</div>
+
+</div>
+
+</div>
+
+<div class="info-box">
+
+These graphs use saved LSTM training history,
+latest test predictions and evaluation results.
+
+The graphs refresh when new evaluation data is available.
+They do not represent continuous model training.
+
+</div>
+
+</div>
+
+
+<!-- CONFUSION MATRIX VALUES -->
+
+<div class="section">
+
+<h2>Confusion Matrix Values</h2>
+
+<div class="graph-grid">
+
+<div class="graph-box">
+
+<h3>Random Forest</h3>
+
+<table class="matrix-table">
+
+<tr>
+<th></th>
+<th>Predicted No Rain</th>
+<th>Predicted Rain</th>
+</tr>
+
+<tr>
+<th>Actual No Rain</th>
+<td>{{ rf_cm[0][0] }}</td>
+<td>{{ rf_cm[0][1] }}</td>
+</tr>
+
+<tr>
+<th>Actual Rain</th>
+<td>{{ rf_cm[1][0] }}</td>
+<td>{{ rf_cm[1][1] }}</td>
+</tr>
+
+</table>
+
+</div>
+
+
+<div class="graph-box">
+
+<h3>LSTM</h3>
+
+<table class="matrix-table">
+
+<tr>
+<th></th>
+<th>Predicted No Rain</th>
+<th>Predicted Rain</th>
+</tr>
+
+<tr>
+<th>Actual No Rain</th>
+<td id="cmTN">{{ lstm_cm[0][0] }}</td>
+<td id="cmFP">{{ lstm_cm[0][1] }}</td>
+</tr>
+
+<tr>
+<th>Actual Rain</th>
+<td id="cmFN">{{ lstm_cm[1][0] }}</td>
+<td id="cmTP">{{ lstm_cm[1][1] }}</td>
+</tr>
+
+</table>
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- SUMMARY -->
+
+<div class="section">
+
+<h2>Evaluation Summary</h2>
+
+<p class="note">
+
+The LSTM model is evaluated using training history,
+test predictions, confusion matrix and classification metrics.
+
+The ROC curve shows the model's ability to distinguish
+between rainy and non-rainy conditions.
+
+The Precision-Recall curve provides additional information
+about rainfall prediction performance.
+
+The training and validation loss curves show how the model
+performed during training.
+
+</p>
+
+</div>
+
+
+<div class="footer">
+Smart Irrigation System | Model Evaluation Results
+</div>
+
+</div>
+
+
+<!-- CHART JAVASCRIPT -->
+
+<script>
+
+Chart.defaults.color = "#e2e8f0";
+Chart.defaults.font.family = "Arial";
+
+let lossChart = null;
+let accuracyChart = null;
+let rocChart = null;
+let prChart = null;
+let confusionChart = null;
+let metricsChart = null;
+
+
+function commonOptions(xTitle, yTitle) {
+
+    return {
+
+        responsive: true,
+        maintainAspectRatio: false,
+
+        interaction: {
+            intersect: false,
+            mode: "index"
+        },
+
+        plugins: {
+            legend: {
+                labels: {
+                    color: "#ffffff"
+                }
+            }
+        },
+
+        scales: {
+
+            x: {
+                title: {
+                    display: true,
+                    text: xTitle
+                },
+
+                ticks: {
+                    color: "#cbd5e1"
+                },
+
+                grid: {
+                    color: "rgba(255,255,255,0.08)"
+                }
+            },
+
+            y: {
+                title: {
+                    display: true,
+                    text: yTitle
+                },
+
+                ticks: {
+                    color: "#cbd5e1"
+                },
+
+                grid: {
+                    color: "rgba(255,255,255,0.08)"
+                }
+            }
+
+        }
+
+    };
+
+}
+
+
+async function loadChartData() {
+
+    const status = document.getElementById("updateStatus");
+
+    try {
+
+        status.textContent = "Loading latest model evaluation data...";
+
+        const response = await fetch(
+            "/api/chart-data?t=" + Date.now(),
+            { cache: "no-store" }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Unable to load chart data.");
+        }
+
+
+        // METRICS
+
+        const metrics = data.metrics;
+
+        document.getElementById("accuracyValue").textContent =
+            (metrics.Accuracy * 100).toFixed(2) + "%";
+
+        document.getElementById("precisionValue").textContent =
+            (metrics.Precision * 100).toFixed(2) + "%";
+
+        document.getElementById("recallValue").textContent =
+            (metrics.Recall * 100).toFixed(2) + "%";
+
+        document.getElementById("f1Value").textContent =
+            (metrics["F1 Score"] * 100).toFixed(2) + "%";
+
+        document.getElementById("aucValue").textContent =
+            (metrics["ROC AUC"] * 100).toFixed(2) + "%";
+
+
+        // CONFUSION MATRIX VALUES
+
+        const cm = data.confusion_matrix;
+
+        document.getElementById("cmTN").textContent = cm[0][0];
+        document.getElementById("cmFP").textContent = cm[0][1];
+        document.getElementById("cmFN").textContent = cm[1][0];
+        document.getElementById("cmTP").textContent = cm[1][1];
+
+
+        // LOSS CURVE
+
+        const lossDatasets = [
+
+            {
+                label: "Training Loss",
+                data: data.loss,
+                borderColor: "#38bdf8",
+                backgroundColor: "rgba(56,189,248,0.12)",
+                tension: 0.3
+            },
+
+            {
+                label: "Validation Loss",
+                data: data.val_loss,
+                borderColor: "#facc15",
+                backgroundColor: "rgba(250,204,21,0.12)",
+                tension: 0.3
+            }
+
+        ];
+
+        if (lossChart) {
+
+            lossChart.data.labels = data.epochs;
+            lossChart.data.datasets = lossDatasets;
+            lossChart.update();
+
+        } else {
+
+            lossChart = new Chart(
+                document.getElementById("lossChart"),
+                {
+                    type: "line",
+                    data: {
+                        labels: data.epochs,
+                        datasets: lossDatasets
+                    },
+                    options: commonOptions("Epoch", "Loss")
+                }
+            );
+
+        }
+
+
+        // ACCURACY CURVE
+
+        const accuracyDatasets = [
+
+            {
+                label: "Training Accuracy",
+                data: data.accuracy,
+                borderColor: "#4ade80",
+                tension: 0.3
+            },
+
+            {
+                label: "Validation Accuracy",
+                data: data.val_accuracy,
+                borderColor: "#fb923c",
+                tension: 0.3
+            }
+
+        ];
+
+        if (accuracyChart) {
+
+            accuracyChart.data.labels = data.epochs;
+            accuracyChart.data.datasets = accuracyDatasets;
+            accuracyChart.update();
+
+        } else {
+
+            accuracyChart = new Chart(
+                document.getElementById("accuracyChart"),
+                {
+                    type: "line",
+                    data: {
+                        labels: data.epochs,
+                        datasets: accuracyDatasets
+                    },
+                    options: commonOptions("Epoch", "Accuracy")
+                }
+            );
+
+        }
+
+
+        // ROC CURVE
+
+        const rocPoints = data.roc.fpr.map(
+            (value, index) => ({
+                x: value,
+                y: data.roc.tpr[index]
+            })
+        );
+
+        const rocOptions = {
+            ...commonOptions("False Positive Rate", "True Positive Rate"),
+            scales: {
+                x: {
+                    type: "linear",
+                    min: 0,
+                    max: 1,
+                    title: {
+                        display: true,
+                        text: "False Positive Rate"
+                    }
+                },
+                y: {
+                    min: 0,
+                    max: 1,
+                    title: {
+                        display: true,
+                        text: "True Positive Rate"
+                    }
+                }
+            }
+        };
+
+        if (rocChart) {
+
+            rocChart.data.datasets[0].data = rocPoints;
+            rocChart.update();
+
+        } else {
+
+            rocChart = new Chart(
+                document.getElementById("rocChart"),
+                {
+                    type: "scatter",
+                    data: {
+                        datasets: [{
+                            label: "LSTM ROC Curve",
+                            data: rocPoints,
+                            showLine: true,
+                            borderColor: "#38bdf8",
+                            backgroundColor: "#38bdf8",
+                            pointRadius: 0
+                        }]
+                    },
+                    options: rocOptions
+                }
+            );
+
+        }
+
+
+        // PRECISION-RECALL CURVE
+
+        const prPoints = data.precision_recall.recall.map(
+            (value, index) => ({
+                x: value,
+                y: data.precision_recall.precision[index]
+            })
+        );
+
+        const prOptions = {
+            ...commonOptions("Recall", "Precision"),
+            scales: {
+                x: {
+                    type: "linear",
+                    min: 0,
+                    max: 1,
+                    title: {
+                        display: true,
+                        text: "Recall"
+                    }
+                },
+                y: {
+                    min: 0,
+                    max: 1,
+                    title: {
+                        display: true,
+                        text: "Precision"
+                    }
+                }
+            }
+        };
+
+        if (prChart) {
+
+            prChart.data.datasets[0].data = prPoints;
+            prChart.update();
+
+        } else {
+
+            prChart = new Chart(
+                document.getElementById("prChart"),
+                {
+                    type: "scatter",
+                    data: {
+                        datasets: [{
+                            label: "LSTM Precision-Recall",
+                            data: prPoints,
+                            showLine: true,
+                            borderColor: "#facc15",
+                            backgroundColor: "#facc15",
+                            pointRadius: 0
+                        }]
+                    },
+                    options: prOptions
+                }
+            );
+
+        }
+
+
+        // CONFUSION MATRIX HEATMAP
+
+        const confusionPoints = [
+
+            { x: "Predicted No Rain", y: "Actual No Rain", v: cm[0][0] },
+            { x: "Predicted Rain", y: "Actual No Rain", v: cm[0][1] },
+            { x: "Predicted No Rain", y: "Actual Rain", v: cm[1][0] },
+            { x: "Predicted Rain", y: "Actual Rain", v: cm[1][1] }
+
+        ];
+
+        const maxValue = Math.max(...cm.flat(), 1);
+
+        const confusionOptions = {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label(context) {
+                            return "Count: " + context.raw.v;
+                        }
+                    }
+                }
+
+            },
+
+            scales: {
+
+                x: {
+                    type: "category",
+                    labels: [
+                        "Predicted No Rain",
+                        "Predicted Rain"
+                    ]
+                },
+
+                y: {
+                    type: "category",
+                    labels: [
+                        "Actual No Rain",
+                        "Actual Rain"
+                    ],
+                    offset: true
+                }
+
+            }
+
+        };
+
+
+        if (confusionChart) {
+
+            confusionChart.data.datasets[0].data = confusionPoints;
+            confusionChart.update();
+
+        } else {
+
+            confusionChart = new Chart(
+                document.getElementById("confusionChart"),
+                {
+                    type: "matrix",
+
+                    data: {
+                        datasets: [{
+                            label: "Confusion Matrix",
+                            data: confusionPoints,
+
+                            backgroundColor(context) {
+
+                                const value = context.raw?.v || 0;
+                                const intensity = value / maxValue;
+
+                                return `rgba(34,197,94,${0.2 + intensity * 0.8})`;
+
+                            },
+
+                            borderColor: "#ffffff",
+                            borderWidth: 1,
+
+                            width: ({chart}) =>
+                                chart.chartArea.width / 2 - 2,
+
+                            height: ({chart}) =>
+                                chart.chartArea.height / 2 - 2
+
+                        }]
+                    },
+
+                    options: confusionOptions
+
+                }
+            );
+
+        }
+
+
+        // PERFORMANCE METRICS
+
+        const metricLabels = [
+            "Accuracy",
+            "Precision",
+            "Recall",
+            "F1 Score",
+            "ROC AUC"
+        ];
+
+        const metricValues = [
+            metrics.Accuracy,
+            metrics.Precision,
+            metrics.Recall,
+            metrics["F1 Score"],
+            metrics["ROC AUC"]
+        ].map(value => value * 100);
+
+
+        if (metricsChart) {
+
+            metricsChart.data.datasets[0].data = metricValues;
+            metricsChart.update();
+
+        } else {
+
+            metricsChart = new Chart(
+                document.getElementById("metricsChart"),
+                {
+                    type: "bar",
+
+                    data: {
+                        labels: metricLabels,
+
+                        datasets: [{
+                            label: "Performance (%)",
+                            data: metricValues,
+
+                            backgroundColor: [
+                                "#38bdf8",
+                                "#facc15",
+                                "#4ade80",
+                                "#fb923c",
+                                "#c084fc"
+                            ]
+                        }]
+                    },
+
+                    options: {
+                        ...commonOptions("Metrics", "Percentage"),
+
+                        scales: {
+                            y: {
+                                min: 0,
+                                max: 100
+                            }
+                        }
+                    }
+
+                }
+            );
+
+        }
+
+
+        status.textContent =
+            "✓ Latest model evaluation data loaded successfully.";
+
+    }
+
+    catch (error) {
+
+        console.error("Chart loading error:", error);
+
+        status.textContent =
+            "Unable to update graphs: " + error.message;
+
+    }
+
+}
+
+
+// INITIAL LOAD
+
+document.addEventListener("DOMContentLoaded", function() {
+    loadChartData();
+});
+
+
+// REFRESH EVERY 60 SECONDS
+
+setInterval(loadChartData, 60000);
+
+</script>
 
 </body>
 </html>

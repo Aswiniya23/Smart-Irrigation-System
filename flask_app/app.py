@@ -4,6 +4,7 @@ import os
 # TENSORFLOW ENVIRONMENT SETTINGS
 # ----------------------------------
 
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
@@ -24,6 +25,15 @@ from flask import (
 
 from tensorflow.keras.models import load_model
 
+from sklearn.metrics import (
+    roc_curve,
+    precision_recall_curve
+)
+
+
+# ----------------------------------
+# FLASK APPLICATION
+# ----------------------------------
 
 app = Flask(__name__)
 
@@ -66,6 +76,12 @@ def get_rf_model():
     global rf_model
 
     if rf_model is None:
+
+        if not os.path.exists(RF_MODEL_PATH):
+            raise FileNotFoundError(
+                "Random Forest model not found."
+            )
+
         rf_model = joblib.load(RF_MODEL_PATH)
 
     return rf_model
@@ -77,8 +93,14 @@ def get_rf_model():
 
 LSTM_MODEL_PATH = os.path.join(
     MODEL_DIR,
-    "lstm_rainfall_model.keras"
+    "lstm_time_based_model.keras"
 )
+
+if not os.path.exists(LSTM_MODEL_PATH):
+
+    raise FileNotFoundError(
+        f"LSTM model not found: {LSTM_MODEL_PATH}"
+    )
 
 lstm_model = load_model(
     LSTM_MODEL_PATH,
@@ -100,6 +122,18 @@ METADATA_PATH = os.path.join(
     "lstm_sequence_metadata.csv"
 )
 
+if not os.path.exists(SEQUENCE_PATH):
+
+    raise FileNotFoundError(
+        f"LSTM sequences not found: {SEQUENCE_PATH}"
+    )
+
+if not os.path.exists(METADATA_PATH):
+
+    raise FileNotFoundError(
+        f"LSTM metadata not found: {METADATA_PATH}"
+    )
+
 sequence_data = np.load(SEQUENCE_PATH)
 
 X_sequences = sequence_data["X"]
@@ -109,13 +143,15 @@ sequence_metadata = pd.read_csv(
 )
 
 if len(X_sequences) != len(sequence_metadata):
+
     raise ValueError(
         "LSTM sequences and metadata counts do not match."
     )
 
 if X_sequences.shape[1:] != (7, 4):
+
     raise ValueError(
-        "Invalid LSTM sequence shape."
+        "Invalid LSTM sequence shape. Expected (7, 4)."
     )
 
 
@@ -166,9 +202,9 @@ for location_id in range(len(locations)):
             dates.argmax()
         ]
 
-        location_sequence_indices[
-            location_id
-        ] = int(latest_index)
+        location_sequence_indices[location_id] = int(
+            latest_index
+        )
 
 
 # ----------------------------------
@@ -215,30 +251,41 @@ def predict():
             columns=features
         )
 
+        # HUMIDITY VALIDATION
+
         for column in ["Humidity9am", "Humidity3pm"]:
 
             value = input_data[column].iloc[0]
 
             if not 0 <= value <= 100:
+
                 raise ValueError(
                     f"{column} must be between 0 and 100."
                 )
+
+        # CLOUD VALIDATION
 
         for column in ["Cloud9am", "Cloud3pm"]:
 
             value = input_data[column].iloc[0]
 
             if not 0 <= value <= 8:
+
                 raise ValueError(
                     f"{column} must be between 0 and 8."
                 )
 
+        # MONTH VALIDATION
+
         month = input_data["Month"].iloc[0]
 
         if not month.is_integer() or not 1 <= month <= 12:
+
             raise ValueError(
                 "Month must be between 1 and 12."
             )
+
+        # NON-NEGATIVE VALIDATION
 
         non_negative_columns = [
             "Rainfall", "Evaporation", "Sunshine",
@@ -248,12 +295,25 @@ def predict():
         for column in non_negative_columns:
 
             if input_data[column].iloc[0] < 0:
+
                 raise ValueError(
                     f"{column} cannot be negative."
                 )
 
-        if not 0 <= input_data["Location"].iloc[0] < len(locations):
-            raise ValueError("Invalid Location selected.")
+        # LOCATION VALIDATION
+
+        location_value = input_data["Location"].iloc[0]
+
+        if (
+            not location_value.is_integer()
+            or not 0 <= location_value < len(locations)
+        ):
+
+            raise ValueError(
+                "Invalid Location selected."
+            )
+
+        # WIND DIRECTION VALIDATION
 
         for column in [
             "WindGustDir",
@@ -263,17 +323,26 @@ def predict():
 
             value = input_data[column].iloc[0]
 
-            if not value.is_integer() or not 0 <= value < len(directions):
+            if (
+                not value.is_integer()
+                or not 0 <= value < len(directions)
+            ):
+
                 raise ValueError(
                     f"Invalid {column} selected."
                 )
 
+        # RAIN TODAY VALIDATION
+
         rain_today = input_data["RainToday"].iloc[0]
 
         if rain_today not in [0, 1]:
+
             raise ValueError(
                 "Rain Today must be No or Yes."
             )
+
+        # RANDOM FOREST PREDICTION
 
         prediction = get_rf_model().predict(
             input_data
@@ -301,7 +370,7 @@ def predict():
             prediction_text=f"Invalid Input: {error}"
         )
 
-    except Exception as error:
+    except Exception:
 
         app.logger.exception(
             "Random Forest prediction failed"
@@ -311,7 +380,7 @@ def predict():
             "index.html",
             locations=locations,
             directions=directions,
-            prediction_text=f"Prediction Error: {error}"
+            prediction_text="Prediction failed. Check server logs."
         )
 
 
@@ -333,12 +402,19 @@ def lstm_predict():
                 "error": "Invalid or missing JSON request data."
             }), 400
 
+        # LOCATION
+
         location_name = data.get("location")
 
         if location_name not in locations:
-            raise ValueError("Invalid location.")
+
+            raise ValueError(
+                "Invalid location."
+            )
 
         location_id = locations.index(location_name)
+
+        # REQUIRED INPUTS
 
         required_fields = [
             "temperature",
@@ -352,9 +428,12 @@ def lstm_predict():
         for field in required_fields:
 
             if field not in data or data[field] is None:
+
                 raise ValueError(
                     f"Missing input: {field}"
                 )
+
+        # CONVERT INPUTS
 
         temperature = float(data["temperature"])
         humidity = float(data["humidity"])
@@ -381,46 +460,56 @@ def lstm_predict():
             np.isfinite(value)
             for value in numeric_values
         ):
+
             raise ValueError(
                 "Input values must be valid numbers."
             )
 
+        # INPUT VALIDATION
+
         if not 0 <= humidity <= 100:
+
             raise ValueError(
                 "Humidity must be between 0 and 100."
             )
 
         if not 850 <= pressure <= 1100:
+
             raise ValueError(
                 "Pressure must be between 850 and 1100 hPa."
             )
 
         if wind_speed < 0:
+
             raise ValueError(
                 "Wind speed cannot be negative."
             )
 
         if not -10 <= temperature <= 60:
+
             raise ValueError(
                 "Invalid temperature."
             )
 
         if not 0 <= soil_moisture <= 100:
+
             raise ValueError(
                 "Soil moisture must be between 0 and 100."
             )
 
         if not 0 <= dry_threshold <= 100:
+
             raise ValueError(
                 "Dry threshold must be between 0 and 100."
             )
 
         if rain_sensor not in ["DRY", "WET"]:
+
             raise ValueError(
                 "Rain sensor must be DRY or WET."
             )
 
-        # SELECT PRECOMPUTED HISTORICAL SEQUENCE
+        # SELECT HISTORICAL SEQUENCE
 
         sequence_index = location_sequence_indices.get(
             location_id
@@ -451,7 +540,7 @@ def lstm_predict():
             axis=0
         ).astype(np.float32)
 
-        # DIRECT LSTM INFERENCE
+        # LSTM INFERENCE
 
         prediction_output = lstm_model(
             model_input,
@@ -469,7 +558,7 @@ def lstm_predict():
 
         rain_prediction = (
             "Rain Expected"
-            if rain_probability >= 50
+            if rain_probability >= 55
             else "No Rain Expected"
         )
 
@@ -484,20 +573,14 @@ def lstm_predict():
         )
 
         rain_predicted = (
-            rain_probability >= 50
+            rain_probability >= 55
         )
 
-        if (
+        pump_on = (
             soil_is_dry
             and not rain_detected
             and not rain_predicted
-        ):
-
-            pump_on = True
-
-        else:
-
-            pump_on = False
+        )
 
         pump_status = (
             "PUMP ON"
@@ -510,6 +593,8 @@ def lstm_predict():
             if pump_on
             else "LOW"
         )
+
+        # RESPONSE
 
         return jsonify({
 
@@ -559,7 +644,7 @@ def lstm_predict():
             "error": str(error)
         }), 400
 
-    except Exception as error:
+    except Exception:
 
         app.logger.exception(
             "LSTM prediction failed"
@@ -580,53 +665,44 @@ def results():
 
     try:
 
-        # RANDOM FOREST AND LSTM FAIR COMPARISON
+        # RANDOM FOREST AND LSTM COMPARISON
+
+        comparison_path = os.path.join(
+            RESULTS_DIR,
+            "final_four_model_comparison.csv"
+        )
 
         comparison_df = pd.read_csv(
-            os.path.join(
-                RESULTS_DIR,
-                "fair_rf_lstm_comparison.csv"
-            )
+            comparison_path
         )
 
         comparison = comparison_df.to_dict(
             orient="records"
         )
 
-        # ANN EVALUATION
+# RANDOM FOREST CONFUSION MATRIX
 
-        ann_df = pd.read_csv(
-            os.path.join(
-                RESULTS_DIR,
-                "ann_evaluation.csv"
-            )
+        rf_cm_path = os.path.join(
+            RESULTS_DIR,
+            "time_based_rf_confusion_matrix.csv"
         )
-
-        ann_comparison = ann_df.to_dict(
-            orient="records"
-        )
-
-        comparison.extend(ann_comparison)
-
-        # RANDOM FOREST CONFUSION MATRIX
 
         rf_cm_df = pd.read_csv(
-            os.path.join(
-                RESULTS_DIR,
-                "fair_rf_confusion_matrix.csv"
-            ),
+            rf_cm_path,
             index_col=0
         )
 
         rf_cm = rf_cm_df.values.astype(int).tolist()
 
-        # LSTM CONFUSION MATRIX
+        # FAIR LSTM CONFUSION MATRIX
+
+        lstm_cm_path = os.path.join(
+            RESULTS_DIR,
+            "time_based_lstm_confusion_matrix.csv"
+        )
 
         lstm_cm_df = pd.read_csv(
-            os.path.join(
-                RESULTS_DIR,
-                "fair_lstm_confusion_matrix.csv"
-            ),
+            lstm_cm_path,
             index_col=0
         )
 
@@ -634,15 +710,27 @@ def results():
 
         # ACTUAL LSTM EVALUATION METRICS
 
-        lstm_evaluation_df = pd.read_csv(
-            os.path.join(
-                RESULTS_DIR,
-                "lstm_evaluation.csv"
-            )
+        lstm_metrics_path = os.path.join(
+            RESULTS_DIR,
+            "lstm_time_based_final_evaluation.csv"
         )
 
-        lstm_metrics = (
-            lstm_evaluation_df.iloc[0].to_dict()
+        lstm_evaluation_df = pd.read_csv(
+            lstm_metrics_path
+        )
+
+        if lstm_evaluation_df.empty:
+
+            raise ValueError(
+                "LSTM evaluation file contains no results."
+            )
+
+        lstm_metrics = lstm_evaluation_df.iloc[0].to_dict()
+        lstm_metrics["F1 Score"] = lstm_metrics.pop("F1_Score", lstm_metrics.get("F1 Score"))
+        lstm_metrics["ROC AUC"] = lstm_metrics.pop("ROC_AUC", lstm_metrics.get("ROC AUC"))
+
+        evaluation_time = os.path.getmtime(
+            lstm_metrics_path
         )
 
         return render_template(
@@ -650,7 +738,8 @@ def results():
             comparison=comparison,
             rf_cm=rf_cm,
             lstm_cm=lstm_cm,
-            lstm_metrics=lstm_metrics
+            lstm_metrics=lstm_metrics,
+            evaluation_time=evaluation_time
         )
 
     except Exception as error:
@@ -692,10 +781,302 @@ def result_images(filename):
 
         return "File not found", 404
 
-    return send_from_directory(
+    image_path = os.path.join(
         RESULTS_DIR,
         filename
     )
+
+    if not os.path.isfile(image_path):
+
+        return (
+            "Image not found. Run model evaluation first.",
+            404
+        )
+
+    response = send_from_directory(
+        RESULTS_DIR,
+        filename
+    )
+
+    response.headers["Cache-Control"] = (
+        "no-cache, no-store, must-revalidate"
+    )
+
+    response.headers["Pragma"] = "no-cache"
+
+    response.headers["Expires"] = "0"
+
+    return response
+
+
+# ----------------------------------
+# API - LATEST LSTM METRICS
+# ----------------------------------
+
+@app.route("/api/model-results")
+def model_results():
+
+    try:
+
+        metrics_path = os.path.join(
+            RESULTS_DIR,
+            "lstm_time_based_final_evaluation.csv"
+        )
+
+        if not os.path.exists(metrics_path):
+
+            return jsonify({
+                "success": False,
+                "error": "LSTM evaluation results not found."
+            }), 404
+
+        metrics_df = pd.read_csv(
+            metrics_path
+        )
+
+        if metrics_df.empty:
+
+            return jsonify({
+                "success": False,
+                "error": "No evaluation metrics available."
+            }), 404
+
+        metrics = metrics_df.iloc[0].to_dict()
+
+        return jsonify({
+
+            "success": True,
+
+            "metrics": metrics,
+
+            "last_updated": os.path.getmtime(
+                metrics_path
+            )
+
+        })
+
+    except Exception:
+
+        app.logger.exception(
+            "Unable to load model results API"
+        )
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to load model results."
+        }), 500
+
+
+# ----------------------------------
+# API - INTERACTIVE MODEL CHART DATA
+# ----------------------------------
+
+@app.route("/api/chart-data")
+def chart_data():
+
+    try:
+
+        # FILE PATHS
+
+        history_path = os.path.join(
+            RESULTS_DIR,
+            "lstm_time_based_training_history.npz"
+        )
+
+        metrics_path = os.path.join(
+            RESULTS_DIR,
+            "lstm_time_based_final_evaluation.csv"
+        )
+
+        confusion_path = os.path.join(
+            RESULTS_DIR,
+            "time_based_lstm_confusion_matrix.csv"
+        )
+
+        test_data_path = os.path.join(
+            BASE_DIR,
+            "dataset",
+            "lstm_time_based_split.npz"
+        )
+
+        required_files = [
+            history_path,
+            metrics_path,
+            confusion_path,
+            test_data_path
+        ]
+
+        for file_path in required_files:
+
+            if not os.path.exists(file_path):
+
+                raise FileNotFoundError(
+                    f"Required file not found: {file_path}"
+                )
+
+        # 1. TRAINING HISTORY
+
+        history_data = np.load(
+            history_path
+        )
+
+        loss = history_data["loss"].tolist()
+
+        val_loss = history_data["val_loss"].tolist()
+
+        accuracy = history_data["accuracy"].tolist()
+
+        val_accuracy = history_data["val_accuracy"].tolist()
+
+        epochs = list(
+            range(1, len(loss) + 1)
+        )
+
+        # 2. ACTUAL EVALUATION METRICS
+
+        metrics_df = pd.read_csv(
+            metrics_path
+        )
+
+        if metrics_df.empty:
+
+            raise ValueError(
+                "Evaluation metrics are empty."
+            )
+
+        metrics = metrics_df.iloc[0].to_dict()
+        metrics["F1 Score"] = metrics.pop("F1_Score", metrics.get("F1 Score"))
+        metrics["ROC AUC"] = metrics.pop("ROC_AUC", metrics.get("ROC AUC"))
+
+        required_metric_names = [
+            "Accuracy",
+            "Precision",
+            "Recall",
+            "F1 Score",
+            "ROC AUC"
+        ]
+
+        for metric_name in required_metric_names:
+
+            if metric_name not in metrics:
+
+                raise ValueError(
+                    f"Missing metric: {metric_name}"
+                )
+
+            metrics[metric_name] = float(
+                metrics[metric_name]
+            )
+
+        # 3. ACTUAL CONFUSION MATRIX
+
+        confusion_df = pd.read_csv(
+            confusion_path,
+            index_col=0
+        )
+
+        confusion_matrix = (
+            confusion_df.values.astype(int).tolist()
+        )
+
+        if (
+            len(confusion_matrix) != 2
+            or len(confusion_matrix[0]) != 2
+            or len(confusion_matrix[1]) != 2
+        ):
+
+            raise ValueError(
+                "Invalid LSTM confusion matrix shape."
+            )
+
+        # 4. ACTUAL TEST PREDICTIONS
+
+        test_data = np.load(
+            test_data_path
+        )
+
+        X_test = test_data["X_test"]
+
+        y_test = np.asarray(
+            test_data["y_test"]
+        ).ravel()
+
+        # PREDICT PROBABILITIES
+
+        predictions = lstm_model.predict(
+            X_test,
+            verbose=0
+        ).ravel()
+
+        # 5. ROC CURVE
+
+        fpr, tpr, _ = roc_curve(
+            y_test,
+            predictions
+        )
+
+        # 6. PRECISION-RECALL CURVE
+
+        precision, recall, _ = precision_recall_curve(
+            y_test,
+            predictions
+        )
+
+        # RESPONSE
+
+        return jsonify({
+
+            "success": True,
+
+            "epochs": epochs,
+
+            "loss": loss,
+
+            "val_loss": val_loss,
+
+            "accuracy": accuracy,
+
+            "val_accuracy": val_accuracy,
+
+            "metrics": metrics,
+
+            "confusion_matrix": confusion_matrix,
+
+            "roc": {
+
+                "fpr": fpr.tolist(),
+
+                "tpr": tpr.tolist()
+
+            },
+
+            "precision_recall": {
+
+                "precision": precision.tolist(),
+
+                "recall": recall.tolist()
+
+            },
+
+            "last_updated": os.path.getmtime(
+                metrics_path
+            )
+
+        })
+
+    except Exception as error:
+
+        app.logger.exception(
+            "Interactive chart data loading failed"
+        )
+
+        return jsonify({
+
+            "success": False,
+
+            "error": str(error)
+
+        }), 500
 
 
 # ----------------------------------
@@ -704,9 +1085,13 @@ def result_images(filename):
 
 if __name__ == "__main__":
 
+    port = int(
+        os.environ.get("PORT", 5000)
+    )
+
     app.run(
-        host="127.0.0.1",
-        port=5000,
+        host="0.0.0.0",
+        port=port,
         debug=False,
         use_reloader=False
     )
