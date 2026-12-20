@@ -1566,6 +1566,27 @@ function addDashboardPoint(name,value,label) {
     chart.update("none");
 }
 
+function addDashboardPointToChart(chart, value, label) {
+
+    if (!chart || !chart.data || !chart.data.datasets) {
+        return;
+    }
+
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+        return;
+    }
+
+    chart.data.labels.push(label);
+    chart.data.datasets[0].data.push(Number(value));
+
+    if (chart.data.labels.length > MAX_DASHBOARD_POINTS) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+    }
+
+    chart.update("none");
+}
+
 
 function updateDashboardCards() {
 
