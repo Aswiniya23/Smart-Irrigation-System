@@ -1087,3 +1087,30 @@ if __name__ == "__main__":
         debug=False,
         use_reloader=False
     )
+
+@app.route("/api/model-comparison")
+def model_comparison():
+
+    import pandas as pd
+
+    comparison = pd.read_csv(
+        "results/final_four_model_comparison_22feature.csv"
+    )
+
+    return jsonify(
+        comparison.to_dict(orient="records")
+    )
+
+
+@app.route("/api/lstm-improvement")
+def lstm_improvement():
+
+    import pandas as pd
+
+    improvement = pd.read_csv(
+        "results/lstm_improvement_analysis.csv"
+    )
+
+    return jsonify(
+        improvement.to_dict(orient="records")
+    )

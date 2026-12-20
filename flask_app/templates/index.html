@@ -2924,7 +2924,104 @@ loadEvaluationCharts();
 
 </script>
 
+<!-- MODEL PERFORMANCE COMPARISON -->
 
+<section class="container mt-4">
+
+    <h2>ML Model Performance Comparison</h2>
+
+    <div class="row">
+
+        <div class="col-md-12 mb-4">
+            <h4>Four Model Comparison</h4>
+            <canvas id="modelComparisonChart"></canvas>
+        </div>
+
+        <div class="col-md-12 mb-4">
+            <h4>Old vs New LSTM Performance</h4>
+            <canvas id="lstmImprovementChart"></canvas>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+async function loadModelComparison() {
+
+    const response = await fetch('/api/model-comparison');
+    const data = await response.json();
+
+    const metrics = ['Accuracy', 'Precision', 'Recall', 'F1 Score', 'ROC AUC'];
+
+    new Chart(document.getElementById('modelComparisonChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(item => item.Model),
+            datasets: metrics.map(metric => ({
+                label: metric,
+                data: data.map(item => {
+                    const key = metric === 'F1 Score' ? 'F1 Score' : metric;
+                    return Number(item[key]) * 100;
+                })
+            }))
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Performance (%)'
+                    }
+                }
+            }
+        }
+    });
+}
+
+
+async function loadLSTMImprovement() {
+
+    const response = await fetch('/api/lstm-improvement');
+    const data = await response.json();
+
+    new Chart(document.getElementById('lstmImprovementChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(item => item.Metric),
+            datasets: [
+                {
+                    label: 'Old LSTM',
+                    data: data.map(item => Number(item['Old LSTM']) * 100)
+                },
+                {
+                    label: 'New 22-Feature LSTM',
+                    data: data.map(item => Number(item['New 22-Feature LSTM']) * 100)
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+}
+
+loadModelComparison();
+loadLSTMImprovement();
+
+</script>
 
 </body>
 </html>
