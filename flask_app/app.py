@@ -1092,9 +1092,10 @@ if __name__ == "__main__":
 def model_comparison():
 
     import pandas as pd
+    from pathlib import Path
 
     comparison = pd.read_csv(
-        "results/final_four_model_comparison_22feature.csv"
+        Path(__file__).resolve().parent.parent / "results" / "final_four_model_comparison_22feature.csv"
     )
 
     return jsonify(
@@ -1106,9 +1107,10 @@ def model_comparison():
 def lstm_improvement():
 
     import pandas as pd
+    from pathlib import Path
 
     improvement = pd.read_csv(
-        "results/lstm_improvement_analysis.csv"
+        Path(__file__).resolve().parent.parent / "results" / "lstm_improvement_analysis.csv"
     )
 
     return jsonify(
