@@ -14,7 +14,9 @@ from sklearn.metrics import (
     confusion_matrix,
     classification_report,
     ConfusionMatrixDisplay,
-    roc_curve
+    roc_curve,
+    precision_recall_curve,
+    average_precision_score
 )
 
 # ==========================================
@@ -29,7 +31,7 @@ os.makedirs("results", exist_ok=True)
 
 print("Loading LSTM test dataset...")
 
-data = np.load("dataset/lstm_train_test.npz")
+data = np.load("lstm_train_test.npz")
 
 X_test = data["X_test"]
 y_test = data["y_test"]
@@ -233,3 +235,42 @@ print("4. results/lstm_roc_curve.png")
 print("5. results/lstm_classification_report.txt")
 
 print("\n====================================")
+
+# ==========================================
+# 9. PRECISION-RECALL CURVE
+# ==========================================
+
+precision_values, recall_values, thresholds = precision_recall_curve(
+    y_test,
+    y_probability
+)
+
+average_precision = average_precision_score(
+    y_test,
+    y_probability
+)
+
+plt.figure(figsize=(8, 6))
+
+plt.plot(
+    recall_values,
+    precision_values,
+    label=f"LSTM (AP = {average_precision:.4f})"
+)
+
+plt.xlabel("Recall")
+plt.ylabel("Precision")
+plt.title("LSTM Precision-Recall Curve")
+plt.legend()
+plt.grid(alpha=0.3)
+
+plt.savefig(
+    "results/lstm_precision_recall_curve.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.close()
+
+print("Precision-Recall Curve Generated!")
+

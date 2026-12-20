@@ -1,9 +1,10 @@
 import os
 
 # ----------------------------------
-# LIMIT THREAD USAGE
+# TENSORFLOW ENVIRONMENT SETTINGS
 # ----------------------------------
 
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
 os.environ["TF_NUM_INTEROP_THREADS"] = "1"
@@ -119,36 +120,6 @@ if X_sequences.shape[1:] != (7, 4):
 
 
 # ----------------------------------
-# PRECOMPUTE LATEST SEQUENCE PER LOCATION
-# ----------------------------------
-
-location_sequence_indices = {}
-
-for location_id in sequence_metadata["Location"].unique():
-
-    matching_indices = np.where(
-        sequence_metadata["Location"].to_numpy()
-        == location_id
-    )[0]
-
-    location_dates = pd.to_datetime(
-        sequence_metadata.iloc[
-            matching_indices
-        ]["End_Date"]
-    )
-
-    latest_position = location_dates.argmax()
-
-    latest_index = matching_indices[
-        latest_position
-    ]
-
-    location_sequence_indices[
-        int(location_id)
-    ] = int(latest_index)
-
-
-# ----------------------------------
 # LOCATION MAPPING
 # ----------------------------------
 
@@ -167,6 +138,37 @@ directions = [
     "E", "ENE", "ESE", "N", "NE", "NNE", "NNW", "NW",
     "S", "SE", "SSE", "SSW", "SW", "W", "WNW", "WSW"
 ]
+
+
+# ----------------------------------
+# PRECOMPUTE LATEST SEQUENCE PER LOCATION
+# ----------------------------------
+
+location_sequence_indices = {}
+
+for location_id in range(len(locations)):
+
+    mask = (
+        sequence_metadata["Location"] == location_id
+    ).to_numpy()
+
+    matching_indices = np.where(mask)[0]
+
+    if len(matching_indices) > 0:
+
+        dates = pd.to_datetime(
+            sequence_metadata.iloc[
+                matching_indices
+            ]["End_Date"]
+        )
+
+        latest_index = matching_indices[
+            dates.argmax()
+        ]
+
+        location_sequence_indices[
+            location_id
+        ] = int(latest_index)
 
 
 # ----------------------------------
@@ -334,11 +336,7 @@ def lstm_predict():
         location_name = data.get("location")
 
         if location_name not in locations:
-
-            return jsonify({
-                "success": False,
-                "error": "Invalid location."
-            }), 400
+            raise ValueError("Invalid location.")
 
         location_id = locations.index(location_name)
 
@@ -424,16 +422,16 @@ def lstm_predict():
 
         # SELECT PRECOMPUTED HISTORICAL SEQUENCE
 
-        if location_id not in location_sequence_indices:
+        sequence_index = location_sequence_indices.get(
+            location_id
+        )
+
+        if sequence_index is None:
 
             return jsonify({
                 "success": False,
                 "error": "No historical sequence found for this location."
             }), 404
-
-        sequence_index = location_sequence_indices[
-            location_id
-        ]
 
         input_sequence = X_sequences[
             sequence_index
@@ -489,21 +487,17 @@ def lstm_predict():
             rain_probability >= 50
         )
 
-        if not soil_is_dry:
+        if (
+            soil_is_dry
+            and not rain_detected
+            and not rain_predicted
+        ):
 
-            pump_on = False
-
-        elif rain_detected:
-
-            pump_on = False
-
-        elif rain_predicted:
-
-            pump_on = False
+            pump_on = True
 
         else:
 
-            pump_on = True
+            pump_on = False
 
         pump_status = (
             "PUMP ON"
@@ -586,6 +580,8 @@ def results():
 
     try:
 
+        # RANDOM FOREST AND LSTM FAIR COMPARISON
+
         comparison_df = pd.read_csv(
             os.path.join(
                 RESULTS_DIR,
@@ -596,6 +592,8 @@ def results():
         comparison = comparison_df.to_dict(
             orient="records"
         )
+
+        # ANN EVALUATION
 
         ann_df = pd.read_csv(
             os.path.join(
@@ -610,6 +608,8 @@ def results():
 
         comparison.extend(ann_comparison)
 
+        # RANDOM FOREST CONFUSION MATRIX
+
         rf_cm_df = pd.read_csv(
             os.path.join(
                 RESULTS_DIR,
@@ -619,6 +619,8 @@ def results():
         )
 
         rf_cm = rf_cm_df.values.astype(int).tolist()
+
+        # LSTM CONFUSION MATRIX
 
         lstm_cm_df = pd.read_csv(
             os.path.join(
@@ -630,11 +632,25 @@ def results():
 
         lstm_cm = lstm_cm_df.values.astype(int).tolist()
 
+        # ACTUAL LSTM EVALUATION METRICS
+
+        lstm_evaluation_df = pd.read_csv(
+            os.path.join(
+                RESULTS_DIR,
+                "lstm_evaluation.csv"
+            )
+        )
+
+        lstm_metrics = (
+            lstm_evaluation_df.iloc[0].to_dict()
+        )
+
         return render_template(
             "results.html",
             comparison=comparison,
             rf_cm=rf_cm,
-            lstm_cm=lstm_cm
+            lstm_cm=lstm_cm,
+            lstm_metrics=lstm_metrics
         )
 
     except Exception as error:
@@ -657,10 +673,19 @@ def results():
 def result_images(filename):
 
     allowed_files = [
+
         "all_features_ANN_confusion_matrix.png",
+
         "selected_features_ANN_confusion_matrix.png",
+
         "lstm_confusion_matrix.png",
-        "lstm_loss_curve.png"
+
+        "lstm_loss_curve.png",
+
+        "lstm_roc_curve.png",
+
+        "lstm_precision_recall_curve.png"
+
     ]
 
     if filename not in allowed_files:
