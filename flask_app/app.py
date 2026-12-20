@@ -871,6 +871,10 @@ def model_results():
 # API - INTERACTIVE MODEL CHART DATA
 # ----------------------------------
 
+# ----------------------------------
+# API - INTERACTIVE MODEL CHART DATA
+# ----------------------------------
+
 @app.route("/api/chart-data")
 def chart_data():
 
@@ -893,17 +897,16 @@ def chart_data():
             "time_based_lstm_confusion_matrix.csv"
         )
 
-        test_data_path = os.path.join(
-            BASE_DIR,
-            "dataset",
-            "lstm_time_based_split.npz"
+        curve_path = os.path.join(
+            RESULTS_DIR,
+            "lstm_time_based_curve_data.npz"
         )
 
         required_files = [
             history_path,
             metrics_path,
             confusion_path,
-            test_data_path
+            curve_path
         ]
 
         for file_path in required_files:
@@ -945,8 +948,16 @@ def chart_data():
             )
 
         metrics = metrics_df.iloc[0].to_dict()
-        metrics["F1 Score"] = metrics.pop("F1_Score", metrics.get("F1 Score"))
-        metrics["ROC AUC"] = metrics.pop("ROC_AUC", metrics.get("ROC AUC"))
+
+        metrics["F1 Score"] = metrics.pop(
+            "F1_Score",
+            metrics.get("F1 Score")
+        )
+
+        metrics["ROC AUC"] = metrics.pop(
+            "ROC_AUC",
+            metrics.get("ROC AUC")
+        )
 
         required_metric_names = [
             "Accuracy",
@@ -989,38 +1000,19 @@ def chart_data():
                 "Invalid LSTM confusion matrix shape."
             )
 
-        # 4. ACTUAL TEST PREDICTIONS
+        # 4. LOAD PRECOMPUTED ROC AND PR CURVE DATA
 
-        test_data = np.load(
-            test_data_path
+        curve_data = np.load(
+            curve_path
         )
 
-        X_test = test_data["X_test"]
+        fpr = curve_data["fpr"]
 
-        y_test = np.asarray(
-            test_data["y_test"]
-        ).ravel()
+        tpr = curve_data["tpr"]
 
-        # PREDICT PROBABILITIES
+        precision = curve_data["precision"]
 
-        predictions = lstm_model.predict(
-            X_test,
-            verbose=0
-        ).ravel()
-
-        # 5. ROC CURVE
-
-        fpr, tpr, _ = roc_curve(
-            y_test,
-            predictions
-        )
-
-        # 6. PRECISION-RECALL CURVE
-
-        precision, recall, _ = precision_recall_curve(
-            y_test,
-            predictions
-        )
+        recall = curve_data["recall"]
 
         # RESPONSE
 

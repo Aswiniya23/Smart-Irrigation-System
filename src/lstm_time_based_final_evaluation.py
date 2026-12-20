@@ -40,6 +40,25 @@ print("Selected Threshold:", threshold)
 # Predict test data
 y_probability = model.predict(X_test).flatten()
 
+# Generate ROC and Precision-Recall Curve Data
+from sklearn.metrics import roc_curve, precision_recall_curve
+
+fpr, tpr, _ = roc_curve(y_test, y_probability)
+
+pr_precision, pr_recall, _ = precision_recall_curve(
+    y_test, y_probability
+)
+
+np.savez_compressed(
+    "results/lstm_time_based_curve_data.npz",
+    fpr=fpr,
+    tpr=tpr,
+    precision=pr_precision,
+    recall=pr_recall
+)
+
+print("Curve data saved successfully!")
+
 y_pred = (y_probability >= threshold).astype(int)
 
 # Calculate metrics
